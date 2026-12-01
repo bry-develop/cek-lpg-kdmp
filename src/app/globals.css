@@ -13,3 +13,9 @@
     color: #0f172a;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up {
+    animation: none !important;
+  }
+}
