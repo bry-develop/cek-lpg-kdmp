@@ -269,9 +269,6 @@ export function CekLpgClient({
 
       {/* Area Logo & Judul Utama di Tengah (tepat di bawah navbar/header atas) */}
       <section className="mx-auto w-full max-w-5xl px-4 pb-5 pt-5 text-center sm:px-6 sm:pb-7 sm:pt-7">
-        <div className="mx-auto mb-3.5 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200/90 bg-white p-2 shadow-sm sm:h-20 sm:w-20 sm:p-2.5">
-          <LpgCylinderIcon className="h-full w-full" />
-        </div>
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
           {result ? (
             <>
