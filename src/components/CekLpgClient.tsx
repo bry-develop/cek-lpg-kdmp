@@ -57,7 +57,7 @@ const SEARCH_GUIDE_STEPS = [
   'Siapkan Kartu Identitas KTP Anda.',
   'Ketik 16 digit angka NIK pada kolom yang tersedia.',
   'Tekan tombol Cek Data untuk melihat jadwal pembelian.',
-  'Jika belum terdaftar, klik menu Daftar / Hubungi Admin.',
+  'Jika belum terdaftar, silahkan klik Daftar / Hubungi Manager.',
 ];
 
 export function CekLpgClient({
@@ -237,8 +237,8 @@ export function CekLpgClient({
             <button
               type="button"
               onClick={() => handleOpenModal()}
-              aria-label="Daftar Warga Baru atau Hubungi Admin"
-              title="Daftar / Hubungi Admin KDMP"
+              aria-label="Daftar Warga Baru atau Hubungi Manager"
+              title="Daftar / Hubungi Manager KDMP"
               className="flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/15 active:scale-95 focus:outline-none focus:ring-2 focus:ring-white/60"
             >
               <WhatsAppIcon className="h-5 w-5" />
@@ -300,13 +300,13 @@ export function CekLpgClient({
                       <span className="flex-1 font-medium">
                         {isLastStep ? (
                           <>
-                            Jika belum terdaftar, klik menu{' '}
+                            Jika belum terdaftar, silahkan klik {' '}
                             <button
                               type="button"
                               onClick={() => handleOpenModal()}
                               className="font-bold text-brand underline decoration-brand/40 underline-offset-2 transition hover:text-brand-hover"
                             >
-                              Daftar / Hubungi Admin
+                              Daftar / Hubungi Manager
                             </button>
                             .
                           </>

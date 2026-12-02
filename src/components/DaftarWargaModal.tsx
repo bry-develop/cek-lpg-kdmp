@@ -86,7 +86,7 @@ export function DaftarWargaModal({
 
     if (!waUrl) {
       setErrorMsg(
-        'Nomor WhatsApp Admin/Manager KDMP belum tersedia. Silakan hubungi petugas pangkalan secara langsung.'
+        'Nomor WhatsApp Manager KDMP belum tersedia. Silakan hubungi petugas pangkalan secara langsung.'
       );
       return;
     }
@@ -126,7 +126,7 @@ export function DaftarWargaModal({
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
                   Lengkapi data berikut untuk mengirim permohonan ke WhatsApp
-                  Admin <span className="font-semibold text-slate-800">{namaUnit}</span>.
+                  Manager <span className="font-semibold text-slate-800">{namaUnit}</span>.
                 </p>
               </div>
             </div>
@@ -262,7 +262,7 @@ export function DaftarWargaModal({
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition-all hover:bg-emerald-700 hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:ring-offset-2 sm:text-base"
               >
                 <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                Kirim ke WhatsApp Admin
+                Kirim ke WhatsApp Manager
               </button>
             </div>
           </form>

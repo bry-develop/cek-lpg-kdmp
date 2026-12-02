@@ -122,7 +122,7 @@ export function ResultCard({
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-brand-hover hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:ring-offset-2 sm:w-auto sm:text-base"
               >
                 <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                Daftar / Hubungi Admin KDMP
+                Daftar / Hubungi Manager
               </button>
               <ResetSearchButton onClick={onResetSearch} />
             </div>
