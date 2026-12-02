@@ -150,9 +150,8 @@ export function DaftarWargaModal({
                   NIK (16 Digit)
                 </label>
                 <span
-                  className={`text-xs font-bold tabular-nums ${
-                    nik.length === 16 ? 'text-emerald-700' : 'text-slate-400'
-                  }`}
+                  className={`text-xs font-bold tabular-nums ${nik.length === 16 ? 'text-emerald-700' : 'text-slate-400'
+                    }`}
                 >
                   {nik.length} / 16 digit
                 </span>
@@ -189,7 +188,7 @@ export function DaftarWargaModal({
                   setNamaLengkap(e.target.value);
                   if (errorMsg) setErrorMsg(null);
                 }}
-                placeholder="Contoh: SITI AMINAH"
+                placeholder="Contoh: FATTAH FERNANDEZ"
                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-3 text-base font-medium text-slate-900 transition placeholder:text-sm placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                 required
               />
@@ -210,7 +209,7 @@ export function DaftarWargaModal({
                   setDusunRtRw(e.target.value);
                   if (errorMsg) setErrorMsg(null);
                 }}
-                placeholder="Contoh: Dusun Krajan RT 01 / RW 03"
+                placeholder="Contoh: Dusun Kolomayan RT 01 / RW 03"
                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-3 text-base font-medium text-slate-900 transition placeholder:text-sm placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                 required
               />
@@ -228,11 +227,10 @@ export function DaftarWargaModal({
                       key={item}
                       type="button"
                       onClick={() => setKategori(item)}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-3 text-sm font-bold transition-all active:scale-[0.99] ${
-                        selected
-                          ? 'border-brand bg-brand-soft text-brand shadow-sm ring-2 ring-brand/15'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-3 text-sm font-bold transition-all active:scale-[0.99] ${selected
+                        ? 'border-brand bg-brand-soft text-brand shadow-sm ring-2 ring-brand/15'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
                     >
                       {selected && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
                       <span>{item}</span>
