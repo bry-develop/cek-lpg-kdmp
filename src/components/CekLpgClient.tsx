@@ -54,7 +54,7 @@ function WhatsAppIcon({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const SEARCH_GUIDE_STEPS = [
-  'Siapkan KTP atau Kartu Keluarga (KK) Anda.',
+  'Siapkan Kartu Identitas KTP Anda.',
   'Ketik 16 digit angka NIK pada kolom yang tersedia.',
   'Tekan tombol Cek Data untuk melihat jadwal pembelian.',
   'Jika belum terdaftar, klik menu Daftar / Hubungi Admin.',
@@ -335,11 +335,10 @@ export function CekLpgClient({
                       NIK (Nomor Induk Kependudukan)
                     </label>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums transition-colors ${
-                        isNikComplete
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums transition-colors ${isNikComplete
                           ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
                           : 'bg-slate-100 text-slate-600'
-                      }`}
+                        }`}
                     >
                       {isNikComplete && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                       {nikInput.length} / 16 digit
