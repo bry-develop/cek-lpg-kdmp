@@ -4,7 +4,6 @@ import { UnitSettings } from '@/types/cek-nik';
 const DEFAULT_INTERVAL_HARI = 7;
 const DEFAULT_UNIT_NAME = 'KDMP Kolomayan Blitar';
 const DEFAULT_UNIT_ADDRESS = 'Kolomayan, Kec. Wonodadi, Kab. Blitar, Jawa Timur';
-const DEFAULT_MANAGER_NAME = 'Admin KDMP';
 
 function assertServerOnly() {
   if (typeof window !== 'undefined') {
@@ -18,7 +17,7 @@ export function isSupabaseServerConfigured(): boolean {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
 
   return (
-    Boolean(url) &&
+    /^https?:\/\//i.test(url) &&
     Boolean(serviceKey) &&
     !url.includes('your-project-id') &&
     !url.includes('placeholder') &&
@@ -51,7 +50,6 @@ export function getFallbackUnitSettings(): UnitSettings {
   return {
     namaUnit: DEFAULT_UNIT_NAME,
     alamatUnit: DEFAULT_UNIT_ADDRESS,
-    managerNama: DEFAULT_MANAGER_NAME,
     adminWa: process.env.NEXT_PUBLIC_ADMIN_WA?.trim() || '',
     intervalHari: DEFAULT_INTERVAL_HARI,
   };
@@ -73,7 +71,7 @@ export async function getKdmpSettings(): Promise<UnitSettings> {
     const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
       .from('pengaturan_kdmp')
-      .select('nama_unit, alamat, manager_nama, manager_kontak, interval_hari')
+      .select('nama_unit, alamat, manager_kontak, interval_hari')
       .limit(1)
       .maybeSingle();
 
@@ -86,7 +84,7 @@ export async function getKdmpSettings(): Promise<UnitSettings> {
       ) {
         const { data: legacyData } = await supabase
           .from('pengaturan_kdmp')
-          .select('nama_unit, alamat, manager_nama, manager_kontak')
+          .select('nama_unit, alamat, manager_kontak')
           .limit(1)
           .maybeSingle();
 
@@ -94,14 +92,13 @@ export async function getKdmpSettings(): Promise<UnitSettings> {
           return {
             namaUnit: legacyData.nama_unit?.trim() || fallback.namaUnit,
             alamatUnit: legacyData.alamat?.trim() || fallback.alamatUnit,
-            managerNama: legacyData.manager_nama?.trim() || fallback.managerNama,
             adminWa: legacyData.manager_kontak?.trim() || fallback.adminWa,
             intervalHari: DEFAULT_INTERVAL_HARI,
           };
         }
       }
 
-      console.error('Gagal membaca pengaturan_kdmp:', error.message);
+      console.error('Gagal membaca pengaturan_kdmp:', error.code || 'QUERY_ERROR');
       return fallback;
     }
 
@@ -118,12 +115,11 @@ export async function getKdmpSettings(): Promise<UnitSettings> {
     return {
       namaUnit: data.nama_unit?.trim() || fallback.namaUnit,
       alamatUnit: data.alamat?.trim() || fallback.alamatUnit,
-      managerNama: data.manager_nama?.trim() || fallback.managerNama,
       adminWa: data.manager_kontak?.trim() || fallback.adminWa,
       intervalHari,
     };
-  } catch (err) {
-    console.error('Unexpected error saat membaca pengaturan_kdmp:', err);
+  } catch {
+    console.error('Unexpected error saat membaca pengaturan_kdmp');
     return fallback;
   }
 }

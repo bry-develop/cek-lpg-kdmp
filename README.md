@@ -27,6 +27,7 @@ Salin `.env.example` menjadi `.env.local` dan lengkapi nilainya:
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server Only** | Service Role Key Supabase untuk query read-only (`SELECT`) di Route Handler & Server Component. **Rahasia, jangan gunakan prefix `NEXT_PUBLIC_`.** |
 | `NEXT_PUBLIC_ADMIN_WA` | Client & Server | Nomor WhatsApp Admin/Manager KDMP sebagai fallback apabila kolom `manager_kontak` pada tabel `pengaturan_kdmp` kosong. |
 | `NEXT_PUBLIC_TIKTOK_URL` | Client & Server | URL akun TikTok resmi pangkalan/KDMP (opsional, fallback ke `https://www.tiktok.com`). |
+| `NEXT_PUBLIC_DEV_WA` | Client & Server | Nomor WhatsApp pengembang PunyaApps untuk modal pesan/saran dari footer (opsional, fallback ke `6281330260060`). |
 
 ## Menjalankan Secara Lokal
 

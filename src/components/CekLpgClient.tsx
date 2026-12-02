@@ -1,10 +1,9 @@
 'use client';
 
-import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Clock,
-  Flame,
   Info,
   Loader2,
   MapPin,
@@ -16,10 +15,13 @@ import {
 import { CekNikApiResponse, CekNikResult, UnitSettings } from '@/types/cek-nik';
 import { ResultCard } from '@/components/ResultCard';
 import { DaftarWargaModal } from '@/components/DaftarWargaModal';
+import { HubungiDevModal } from '@/components/HubungiDevModal';
+import { LpgCylinderIcon } from '@/components/LpgCylinderIcon';
 
 interface CekLpgClientProps {
   initialUnit: UnitSettings;
   tiktokUrl: string;
+  devWa: string;
   initialVerificationCode: string;
 }
 
@@ -54,15 +56,16 @@ function WhatsAppIcon({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const SEARCH_GUIDE_STEPS = [
-  'Siapkan Kartu Identitas KTP Anda.',
+  'Siapkan KTP atau Kartu Keluarga (KK) Anda.',
   'Ketik 16 digit angka NIK pada kolom yang tersedia.',
   'Tekan tombol Cek Data untuk melihat jadwal pembelian.',
-  'Jika belum terdaftar, silahkan klik Daftar / Hubungi Manager.',
+  'Jika belum terdaftar, klik menu Daftar / Hubungi Admin.',
 ];
 
 export function CekLpgClient({
   initialUnit,
   tiktokUrl,
+  devWa,
   initialVerificationCode,
 }: CekLpgClientProps) {
   const [unit, setUnit] = useState<UnitSettings>(initialUnit);
@@ -75,10 +78,24 @@ export function CekLpgClient({
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalPrefillNik, setModalPrefillNik] = useState('');
+  const [isDevModalOpen, setIsDevModalOpen] = useState(false);
 
   const nikInputRef = useRef<HTMLInputElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
-  const resultSectionRef = useRef<HTMLDivElement>(null);
+
+  // Sinkronkan tombol Back browser saat pengguna berada di tampilan Hasil Cek Data
+  useEffect(() => {
+    const handlePopState = () => {
+      setResult(null);
+      setNikInput('');
+      setCodeInput('');
+      setVerificationCode(generateFourDigitCode());
+      setErrorMessage(null);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const handleNikChange = (rawValue: string) => {
     const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 16);
@@ -101,35 +118,32 @@ export function CekLpgClient({
   const handleClearNik = () => {
     setNikInput('');
     setErrorMessage(null);
-    setResult(null);
     nikInputRef.current?.focus();
   };
 
-  const handleResetSearch = () => {
+  const handleBackToInitial = () => {
+    setResult(null);
     setNikInput('');
     setCodeInput('');
     setVerificationCode(generateFourDigitCode());
     setErrorMessage(null);
-    setResult(null);
-    nikInputRef.current?.focus();
+
+    if (typeof window !== 'undefined') {
+      if (window.history.state?.cekLpgView === 'result') {
+        window.history.replaceState(null, '');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.setTimeout(() => {
+        nikInputRef.current?.focus();
+      }, 60);
+    }
   };
 
   const handleOpenModal = (prefill?: string) => {
-    const candidate = prefill ?? (nikInput.length === 16 ? nikInput : '');
+    const candidate =
+      prefill ?? (result?.nik || (nikInput.length === 16 ? nikInput : ''));
     setModalPrefillNik(candidate);
     setIsModalOpen(true);
-  };
-
-  const scrollResultIntoViewOnMobile = () => {
-    if (typeof window === 'undefined') return;
-    if (window.innerWidth < 1024) {
-      window.setTimeout(() => {
-        resultSectionRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
-      }, 80);
-    }
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -138,7 +152,6 @@ export function CekLpgClient({
 
     const cleanNik = nikInput.trim();
     if (!/^\d{16}$/.test(cleanNik)) {
-      setResult(null);
       setErrorMessage(
         cleanNik.length === 0
           ? 'Silakan ketik 16 digit NIK Anda terlebih dahulu.'
@@ -150,7 +163,6 @@ export function CekLpgClient({
 
     const cleanCode = codeInput.trim();
     if (cleanCode.length !== 4 || cleanCode !== verificationCode) {
-      setResult(null);
       setErrorMessage(
         cleanCode.length === 0
           ? 'Silakan ketik 4 digit kode verifikasi yang tertera.'
@@ -173,7 +185,6 @@ export function CekLpgClient({
       const payload: CekNikApiResponse = await response.json();
 
       if (!response.ok || !payload.success || !payload.data) {
-        setResult(null);
         setErrorMessage(
           payload.message || 'Gagal memeriksa jadwal pembelian. Silakan coba kembali.'
         );
@@ -183,13 +194,16 @@ export function CekLpgClient({
       if (payload.unit) {
         setUnit(payload.unit);
       }
+
+      if (typeof window !== 'undefined') {
+        window.history.pushState({ cekLpgView: 'result' }, '');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
       setResult(payload.data);
-      // Segarkan kode verifikasi setelah pengecekan berhasil untuk mencegah resubmit berulang
       setVerificationCode(generateFourDigitCode());
       setCodeInput('');
-      scrollResultIntoViewOnMobile();
     } catch {
-      setResult(null);
       setErrorMessage(
         'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.'
       );
@@ -210,22 +224,28 @@ export function CekLpgClient({
       {/* Top Navbar Penuh Warna Merah Khas LPG */}
       <header className="w-full rounded-b-2xl bg-gradient-to-r from-[#C81600] via-[#DC1800] to-[#E51E00] text-white shadow-md sm:rounded-b-3xl">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
-          {/* Sisi Kiri: Kotak Logo Putih + Cek LPG KDMP */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand shadow-sm sm:h-11 sm:w-11">
-              <Flame className="h-6 w-6" aria-hidden="true" />
+          {/* Sisi Kiri: Kotak Logo Putih dengan Ikon Tabung Gas + Cek LPG KDMP */}
+          <button
+            type="button"
+            onClick={() => {
+              if (result) handleBackToInitial();
+            }}
+            className="flex items-center gap-3 text-left focus:outline-none"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-sm sm:h-11 sm:w-11">
+              <LpgCylinderIcon className="h-6 w-6 sm:h-7 sm:w-7" />
             </div>
             <div className="leading-tight">
               <span className="text-lg font-bold tracking-tight text-white sm:text-xl">
                 Cek LPG <span className="font-extrabold">KDMP</span>
               </span>
             </div>
-          </div>
+          </button>
 
           {/* Sisi Kanan: Ikon TikTok & Ikon Daftar/Bantuan */}
           <nav aria-label="Tautan cepat" className="flex items-center gap-1.5 sm:gap-2">
             <a
-              href={'https://www.tiktok.com/@kdmpkolomayan?_r=1&_t=ZS-9BtPcQh3R1I'}
+              href={tiktokUrl}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="TikTok KDMP"
@@ -237,8 +257,8 @@ export function CekLpgClient({
             <button
               type="button"
               onClick={() => handleOpenModal()}
-              aria-label="Daftar Warga Baru atau Hubungi Manager"
-              title="Daftar / Hubungi Manager KDMP"
+              aria-label="Daftar Warga Baru atau Hubungi Admin"
+              title="Daftar / Hubungi Admin KDMP"
               className="flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/15 active:scale-95 focus:outline-none focus:ring-2 focus:ring-white/60"
             >
               <WhatsAppIcon className="h-5 w-5" />
@@ -250,8 +270,16 @@ export function CekLpgClient({
       {/* Area Judul Utama di Tengah */}
       <section className="mx-auto w-full max-w-5xl px-4 pb-5 pt-6 text-center sm:px-6 sm:pb-7 sm:pt-8">
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-          Cek Jadwal Pembelian{' '}
-          <span className="text-brand-bright">Gas LPG 3 Kg</span>
+          {result ? (
+            <>
+              Hasil Cek <span className="text-brand-bright">Jadwal Gas LPG 3 Kg</span>
+            </>
+          ) : (
+            <>
+              Cek Jadwal Pembelian{' '}
+              <span className="text-brand-bright">Gas LPG 3 Kg</span>
+            </>
+          )}
         </h1>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-bold text-slate-800 shadow-sm sm:text-sm">
@@ -271,213 +299,218 @@ export function CekLpgClient({
         )}
       </section>
 
-      {/* Tata Letak 2 Kolom Responsif */}
+      {/* Mode Tampilan Terpisah: Halaman Cek Awal vs Halaman Hasil Cek Data */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-8 sm:px-6">
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Kolom Kiri (Desktop) / Kedua (HP): Kartu Petunjuk Pencarian */}
-          <aside className="order-2 lg:order-1 lg:col-span-5">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-6">
-              <div className="flex items-center gap-2.5 pb-4">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center">
-                  <Info className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <h2 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
-                  Petunjuk Pencarian
-                </h2>
-              </div>
-
-              <ol className="space-y-3">
-                {SEARCH_GUIDE_STEPS.map((stepText, index) => {
-                  const isLastStep = index === SEARCH_GUIDE_STEPS.length - 1;
-                  return (
-                    <li
-                      key={index}
-                      className="flex items-start gap-3 rounded-xl border border-rose-100 bg-rose-50/85 px-4 py-3 text-sm leading-relaxed text-slate-800"
-                    >
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-xs font-extrabold text-brand shadow-sm ring-1 ring-rose-200">
-                        {index + 1}
-                      </span>
-                      <span className="flex-1 font-medium">
-                        {isLastStep ? (
-                          <>
-                            Jika belum terdaftar, silahkan klik {' '}
-                            <button
-                              type="button"
-                              onClick={() => handleOpenModal()}
-                              className="font-bold text-brand underline decoration-brand/40 underline-offset-2 transition hover:text-brand-hover"
-                            >
-                              Daftar / Hubungi Manager
-                            </button>
-                            .
-                          </>
-                        ) : (
-                          stepText
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          </aside>
-
-          {/* Kolom Kanan (Desktop) / Pertama (HP): Form Input & Hasil Pencarian */}
-          <div className="order-1 space-y-5 lg:order-2 lg:col-span-7">
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-7">
-              <form onSubmit={handleSubmit} noValidate className="space-y-5">
-                {/* Input NIK */}
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor="input-nik-warga"
-                      className="text-sm font-extrabold text-slate-900 sm:text-base"
-                    >
-                      NIK (Nomor Induk Kependudukan)
-                    </label>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums transition-colors ${isNikComplete
-                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                        : 'bg-slate-100 text-slate-600'
-                        }`}
-                    >
-                      {isNikComplete && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                      {nikInput.length} / 16 digit
-                    </span>
-                  </div>
-
-                  <div className="relative mt-2">
-                    <input
-                      ref={nikInputRef}
-                      id="input-nik-warga"
-                      name="nik"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={16}
-                      autoComplete="off"
-                      value={nikInput}
-                      onChange={(e) => handleNikChange(e.target.value)}
-                      placeholder="Masukkan 16 digit NIK..."
-                      aria-describedby="nik-helper-text"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-100/80 py-3.5 pl-4 pr-12 font-mono text-base font-bold tracking-[0.12em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 sm:py-4 sm:text-xl sm:tracking-[0.16em]"
-                    />
-                    {nikInput.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleClearNik}
-                        aria-label="Hapus NIK"
-                        title="Hapus NIK"
-                        className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-slate-200/80 text-slate-700 transition hover:bg-slate-300 hover:text-slate-900 active:scale-95 focus:outline-none focus:ring-2 focus:ring-slate-400"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-
-                  <p id="nik-helper-text" className="mt-1.5 text-xs text-slate-600">
-                    Pastikan nomor sesuai dengan yang tertera di KTP
-                  </p>
+        {result ? (
+          <div className="mx-auto w-full max-w-2xl">
+            <ResultCard
+              result={result}
+              onOpenDaftarModal={(prefill) => handleOpenModal(prefill)}
+              onBackToInitial={handleBackToInitial}
+            />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            {/* Kolom Kiri (Desktop) / Kedua (HP): Kartu Petunjuk Pencarian */}
+            <aside className="order-2 lg:order-1 lg:col-span-5">
+              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-6">
+                <div className="flex items-center gap-2.5 pb-4">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-slate-800 text-slate-800">
+                    <Info className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+                    Petunjuk Pencarian
+                  </h2>
                 </div>
 
-                {/* Kode Verifikasi 4 Digit Angka Sederhana */}
-                <div>
-                  <label
-                    htmlFor="input-kode-verifikasi"
-                    className="block text-sm font-extrabold text-slate-900 sm:text-base"
-                  >
-                    Kode Verifikasi
-                  </label>
-                  <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-stretch">
-                    {/* Kotak Tampilan Kode + Tombol Refresh */}
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-100/90 px-3.5 py-2.5 sm:w-44 sm:shrink-0">
+                <ol className="space-y-3">
+                  {SEARCH_GUIDE_STEPS.map((stepText, index) => {
+                    const isLastStep = index === SEARCH_GUIDE_STEPS.length - 1;
+                    return (
+                      <li
+                        key={index}
+                        className="flex items-start gap-3 rounded-xl border border-rose-100 bg-rose-50/85 px-4 py-3 text-sm leading-relaxed text-slate-800"
+                      >
+                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-xs font-extrabold text-brand shadow-sm ring-1 ring-rose-200">
+                          {index + 1}
+                        </span>
+                        <span className="flex-1 font-medium">
+                          {isLastStep ? (
+                            <>
+                              Jika belum terdaftar, klik menu{' '}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenModal()}
+                                className="font-bold text-brand underline decoration-brand/40 underline-offset-2 transition hover:text-brand-hover"
+                              >
+                                Daftar / Hubungi Admin
+                              </button>
+                              .
+                            </>
+                          ) : (
+                            stepText
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </aside>
+
+            {/* Kolom Kanan (Desktop) / Pertama (HP): Form Input Cek NIK */}
+            <div className="order-1 lg:order-2 lg:col-span-7">
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-7">
+                <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                  {/* Input NIK */}
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="input-nik-warga"
+                        className="text-sm font-extrabold text-slate-900 sm:text-base"
+                      >
+                        NIK (Nomor Induk Kependudukan)
+                      </label>
                       <span
-                        aria-label={`Kode verifikasi: ${verificationCode.split('').join(' ')}`}
-                        className="select-none font-mono text-xl font-extrabold tracking-[0.25em] text-slate-800"
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums transition-colors ${
+                          isNikComplete
+                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
                       >
-                        {verificationCode}
+                        {isNikComplete && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                        {nikInput.length} / 16 digit
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleRefreshCode}
-                        aria-label="Muat ulang kode verifikasi"
-                        title="Ganti kode verifikasi"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-brand active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand/25"
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                      </button>
                     </div>
 
-                    {/* Input Kode Verifikasi */}
-                    <input
-                      ref={codeInputRef}
-                      id="input-kode-verifikasi"
-                      name="verificationCode"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={4}
-                      autoComplete="off"
-                      value={codeInput}
-                      onChange={(e) => handleCodeChange(e.target.value)}
-                      placeholder="Ketik 4 angka di samping"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-3 font-mono text-base font-bold tracking-[0.2em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
-                    />
-                  </div>
-                </div>
+                    <div className="relative mt-2">
+                      <input
+                        ref={nikInputRef}
+                        id="input-nik-warga"
+                        name="nik"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={16}
+                        autoComplete="off"
+                        value={nikInput}
+                        onChange={(e) => handleNikChange(e.target.value)}
+                        placeholder="Masukkan 16 digit NIK..."
+                        aria-describedby="nik-helper-text"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-100/80 py-3.5 pl-4 pr-12 font-mono text-base font-bold tracking-[0.12em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 sm:py-4 sm:text-xl sm:tracking-[0.16em]"
+                      />
+                      {nikInput.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearNik}
+                          aria-label="Hapus NIK"
+                          title="Hapus NIK"
+                          className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg bg-slate-200/80 text-slate-700 transition hover:bg-slate-300 hover:text-slate-900 active:scale-95 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
 
-                {/* Validasi Error (hanya tampil setelah klik Cek Data) */}
-                {errorMessage && (
-                  <div
-                    role="alert"
-                    className="animate-fade-in-up flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800"
-                  >
-                    <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{errorMessage}</span>
+                    <p id="nik-helper-text" className="mt-1.5 text-xs text-slate-600">
+                      Pastikan nomor sesuai dengan yang tertera di KTP
+                    </p>
                   </div>
-                )}
 
-                {/* Tombol Utama Merah Lebar Penuh: Cek Data */}
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-bright px-6 py-3.5 text-base font-extrabold text-white shadow-sm transition-all duration-150 hover:bg-brand-hover hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/35 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 sm:py-4"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                      Sedang Memeriksa...
-                    </>
-                  ) : (
-                    <>
-                      <Search className="h-5 w-5" aria-hidden="true" />
-                      Cek Data
-                    </>
+                  {/* Kode Verifikasi 4 Digit Angka Sederhana */}
+                  <div>
+                    <label
+                      htmlFor="input-kode-verifikasi"
+                      className="block text-sm font-extrabold text-slate-900 sm:text-base"
+                    >
+                      Kode Verifikasi
+                    </label>
+                    <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-100/90 px-3.5 py-2.5 sm:w-44 sm:shrink-0">
+                        <span
+                          aria-label={`Kode verifikasi: ${verificationCode.split('').join(' ')}`}
+                          className="select-none font-mono text-xl font-extrabold tracking-[0.25em] text-slate-800"
+                        >
+                          {verificationCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleRefreshCode}
+                          aria-label="Muat ulang kode verifikasi"
+                          title="Ganti kode verifikasi"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-brand active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand/25"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <input
+                        ref={codeInputRef}
+                        id="input-kode-verifikasi"
+                        name="verificationCode"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={4}
+                        autoComplete="off"
+                        value={codeInput}
+                        onChange={(e) => handleCodeChange(e.target.value)}
+                        placeholder="Ketik 4 angka di samping"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-3 font-mono text-base font-bold tracking-[0.2em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Validasi Error (hanya tampil setelah klik Cek Data) */}
+                  {errorMessage && (
+                    <div
+                      role="alert"
+                      className="animate-fade-in-up flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800"
+                    >
+                      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{errorMessage}</span>
+                    </div>
                   )}
-                </button>
-              </form>
-            </section>
 
-            {/* Hasil Pencarian (Di Bawah Form Kolom Kanan) */}
-            {result && (
-              <div ref={resultSectionRef} className="scroll-mt-4">
-                <ResultCard
-                  result={result}
-                  onOpenDaftarModal={(prefill) => handleOpenModal(prefill)}
-                  onResetSearch={handleResetSearch}
-                />
-              </div>
-            )}
+                  {/* Tombol Utama Merah Lebar Penuh: Cek Data */}
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-bright px-6 py-3.5 text-base font-extrabold text-white shadow-sm transition-all duration-150 hover:bg-brand-hover hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/35 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 sm:py-4"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                        Sedang Memeriksa...
+                      </>
+                    ) : (
+                      <>
+                        <Search className="h-5 w-5" aria-hidden="true" />
+                        Cek Data
+                      </>
+                    )}
+                  </button>
+                </form>
+              </section>
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       {/* Footer Latar Putih Membulat */}
       <footer className="mx-auto w-full max-w-5xl px-4 pb-5 sm:px-6 sm:pb-6">
         <div className="flex flex-col items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 text-center text-xs text-slate-600 shadow-sm sm:flex-row sm:px-6 sm:text-left sm:text-sm">
           <span className="font-medium">
-            &copy; 2026 | <span className="font-bold text-slate-800">{unit.namaUnit}</span> by PunyaApps
+            &copy; 2026 | <span className="font-bold text-slate-800">{unit.namaUnit}</span> by{' '}
+            <button
+              type="button"
+              onClick={() => setIsDevModalOpen(true)}
+              className="cursor-pointer rounded font-semibold text-brand underline-offset-2 transition hover:underline focus:outline-none focus:ring-2 focus:ring-brand/25"
+            >
+              PunyaApps
+            </button>
           </span>
-          <span className="font-bold text-slate-700">App v1.1.0</span>
+          <span className="font-bold text-slate-700">App v1.2.0</span>
         </div>
       </footer>
 
@@ -488,6 +521,13 @@ export function CekLpgClient({
         namaUnit={unit.namaUnit}
         adminWa={unit.adminWa}
         onClose={() => setIsModalOpen(false)}
+      />
+
+      {/* Modal Kirim Pesan / Saran ke Pengembang (PunyaApps) */}
+      <HubungiDevModal
+        isOpen={isDevModalOpen}
+        devWa={devWa}
+        onClose={() => setIsDevModalOpen(false)}
       />
     </div>
   );

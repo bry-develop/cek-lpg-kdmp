@@ -3,7 +3,6 @@ export type KategoriWarga = 'Rumah Tangga' | 'Usaha Mikro';
 export interface UnitSettings {
   namaUnit: string;
   alamatUnit: string;
-  managerNama: string;
   adminWa: string;
   intervalHari: number;
 }

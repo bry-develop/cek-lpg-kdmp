@@ -8,6 +8,7 @@ interface RateLimitEntry {
 const WINDOW_MS = 60 * 1000; // 1 menit
 const MAX_REQUESTS_PER_WINDOW = 20;
 const MAX_STORE_ENTRIES = 1000;
+const IP_PATTERN = /^[0-9a-fA-F:.]{3,45}$/;
 
 const globalStore = globalThis as typeof globalThis & {
   __cekLpgRateLimitStore?: Map<string, RateLimitEntry>;
@@ -20,18 +21,39 @@ function getStore(): Map<string, RateLimitEntry> {
   return globalStore.__cekLpgRateLimitStore;
 }
 
-export function getClientIp(request: NextRequest): string {
-  const forwardedFor = request.headers.get('x-forwarded-for');
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(',')[0]?.trim();
-    if (firstIp) return firstIp;
-  }
+function sanitizeIpCandidate(candidate: string | null | undefined): string | null {
+  if (!candidate) return null;
+  const trimmed = candidate.trim();
+  // Tangani format IPv4 dengan port (misal "1.2.3.4:12345")
+  const withoutPort =
+    trimmed.includes('.') && trimmed.includes(':')
+      ? trimmed.split(':')[0]
+      : trimmed;
 
-  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (!withoutPort || !IP_PATTERN.test(withoutPort)) {
+    return null;
+  }
+  return withoutPort.toLowerCase();
+}
+
+/**
+ * Mengambil alamat IP client secara aman dari header proxy/edge terpercaya
+ * dengan validasi panjang & karakter untuk mencegah spoofing key berukuran besar.
+ */
+export function getClientIp(request: NextRequest): string {
+  const vercelIp = sanitizeIpCandidate(
+    request.headers.get('x-vercel-forwarded-for')?.split(',')[0]
+  );
+  if (vercelIp) return vercelIp;
+
+  const realIp = sanitizeIpCandidate(request.headers.get('x-real-ip'));
   if (realIp) return realIp;
 
-  const vercelIp = request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
-  if (vercelIp) return vercelIp;
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  if (forwardedFor) {
+    const firstIp = sanitizeIpCandidate(forwardedFor.split(',')[0]);
+    if (firstIp) return firstIp;
+  }
 
   return 'unknown';
 }
@@ -44,18 +66,25 @@ export interface RateLimitResult {
 }
 
 /**
- * Rate limiter sederhana per IP (maksimal 20 permintaan per menit) untuk mencegah scraping data.
+ * Rate limiter per IP (maksimal 20 permintaan per menit) untuk mencegah scraping data.
  */
 export function checkRateLimit(ip: string, now: number = Date.now()): RateLimitResult {
   const store = getStore();
 
-  // Bersihkan entri kedaluwarsa jika store membesar
-  if (store.size > MAX_STORE_ENTRIES) {
+  // Bersihkan entri kedaluwarsa dan batasi ukuran maksimum map agar aman dari memory exhaustion
+  if (store.size >= MAX_STORE_ENTRIES) {
     store.forEach((entry, key) => {
       if (entry.resetAt <= now) {
         store.delete(key);
       }
     });
+
+    if (store.size >= MAX_STORE_ENTRIES) {
+      const oldestKey = store.keys().next().value;
+      if (oldestKey !== undefined) {
+        store.delete(oldestKey);
+      }
+    }
   }
 
   const existing = store.get(ip);

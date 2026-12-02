@@ -11,8 +11,9 @@ import { KategoriWarga } from '@/types/cek-nik';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const NO_STORE_HEADERS = {
+const SAFE_API_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 /**
@@ -33,12 +34,23 @@ export async function POST(request: NextRequest) {
         {
           status: 429,
           headers: {
-            ...NO_STORE_HEADERS,
+            ...SAFE_API_HEADERS,
             'Retry-After': String(rateLimit.resetInSeconds),
             'X-RateLimit-Limit': String(rateLimit.limit),
             'X-RateLimit-Remaining': '0',
           },
         }
+      );
+    }
+
+    const contentType = request.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Format permintaan harus berupa JSON.',
+        },
+        { status: 415, headers: SAFE_API_HEADERS }
       );
     }
 
@@ -51,7 +63,7 @@ export async function POST(request: NextRequest) {
           success: false,
           message: 'Format permintaan tidak valid.',
         },
-        { status: 400, headers: NO_STORE_HEADERS }
+        { status: 400, headers: SAFE_API_HEADERS }
       );
     }
 
@@ -60,40 +72,31 @@ export async function POST(request: NextRequest) {
         ? (body as { nik?: unknown }).nik
         : undefined;
 
-    if (typeof rawNik !== 'string') {
+    if (typeof rawNik !== 'string' || !/^\d{16}$/.test(rawNik)) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Nomor NIK wajib diisi dengan tepat 16 digit angka.',
+          message: 'Nomor NIK harus berupa tepat 16 digit angka.',
         },
-        { status: 400, headers: NO_STORE_HEADERS }
+        { status: 400, headers: SAFE_API_HEADERS }
       );
     }
 
-    const nik = rawNik.trim();
-    if (!/^\d{16}$/.test(nik)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Nomor NIK harus berupa tepat 16 digit angka (tanpa huruf, spasi, atau tanda baca).',
-        },
-        { status: 400, headers: NO_STORE_HEADERS }
-      );
-    }
+    const nik = rawNik;
 
     if (!isSupabaseServerConfigured()) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Koneksi database server belum dikonfigurasi. Silakan hubungi admin.',
+          message: 'Layanan pengecekan sedang tidak tersedia. Silakan coba beberapa saat lagi.',
         },
-        { status: 503, headers: NO_STORE_HEADERS }
+        { status: 503, headers: SAFE_API_HEADERS }
       );
     }
 
     const supabase = getSupabaseServerClient();
 
-    // Jalankan pembacaan read-only (SELECT) pengaturan_kdmp dan warga secara paralel
+    // Pembacaan read-only (SELECT) hanya untuk kolom minimal yang diperlukan tampilan warga
     const [unitSettings, wargaQuery] = await Promise.all([
       getKdmpSettings(),
       supabase
@@ -104,13 +107,13 @@ export async function POST(request: NextRequest) {
     ]);
 
     if (wargaQuery.error) {
-      console.error('Error membaca tabel warga:', wargaQuery.error.message);
+      console.error('Error query warga:', wargaQuery.error.code || 'DB_ERROR');
       return NextResponse.json(
         {
           success: false,
-          message: 'Terjadi gangguan saat memeriksa data warga. Silakan coba beberapa saat lagi.',
+          message: 'Terjadi gangguan sementara pada sistem. Silakan coba beberapa saat lagi.',
         },
-        { status: 500, headers: NO_STORE_HEADERS }
+        { status: 500, headers: SAFE_API_HEADERS }
       );
     }
 
@@ -134,13 +137,13 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
       if (txError) {
-        console.error('Error membaca tabel transaksi_lpg:', txError.message);
+        console.error('Error query transaksi_lpg:', txError.code || 'DB_ERROR');
         return NextResponse.json(
           {
             success: false,
-            message: 'Terjadi gangguan saat memeriksa riwayat pembelian. Silakan coba beberapa saat lagi.',
+            message: 'Terjadi gangguan sementara pada sistem. Silakan coba beberapa saat lagi.',
           },
-          { status: 500, headers: NO_STORE_HEADERS }
+          { status: 500, headers: SAFE_API_HEADERS }
         );
       }
 
@@ -168,20 +171,20 @@ export async function POST(request: NextRequest) {
       {
         status: 200,
         headers: {
-          ...NO_STORE_HEADERS,
+          ...SAFE_API_HEADERS,
           'X-RateLimit-Limit': String(rateLimit.limit),
           'X-RateLimit-Remaining': String(rateLimit.remaining),
         },
       }
     );
-  } catch (err) {
-    console.error('Unexpected error POST /api/cek-nik:', err);
+  } catch {
+    console.error('Unexpected error on POST /api/cek-nik');
     return NextResponse.json(
       {
         success: false,
         message: 'Terjadi kesalahan pada server. Silakan coba kembali.',
       },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { status: 500, headers: SAFE_API_HEADERS }
     );
   }
 }

@@ -1,5 +1,6 @@
 import { CekLpgClient } from '@/components/CekLpgClient';
 import { getKdmpSettings } from '@/lib/supabase-server';
+import { DEFAULT_DEV_WA } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -18,12 +19,14 @@ function generateFourDigitCode(): string {
 export default async function HomePage() {
   const unitSettings = await getKdmpSettings();
   const tiktokUrl = getSafeTikTokUrl();
+  const devWa = process.env.NEXT_PUBLIC_DEV_WA?.trim() || DEFAULT_DEV_WA;
   const initialVerificationCode = generateFourDigitCode();
 
   return (
     <CekLpgClient
       initialUnit={unitSettings}
       tiktokUrl={tiktokUrl}
+      devWa={devWa}
       initialVerificationCode={initialVerificationCode}
     />
   );
