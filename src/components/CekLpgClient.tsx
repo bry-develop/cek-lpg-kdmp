@@ -225,7 +225,7 @@ export function CekLpgClient({
           {/* Sisi Kanan: Ikon TikTok & Ikon Daftar/Bantuan */}
           <nav aria-label="Tautan cepat" className="flex items-center gap-1.5 sm:gap-2">
             <a
-              href={tiktokUrl}
+              href={'https://www.tiktok.com/@kdmpkolomayan?_r=1&_t=ZS-9BtPcQh3R1I'}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="TikTok KDMP"
