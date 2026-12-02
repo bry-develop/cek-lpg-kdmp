@@ -13,6 +13,17 @@ export const metadata: Metadata = {
   title: 'Cek LPG KDMP — Cek Jadwal Pembelian Gas LPG 3 Kg',
   description:
     'Layanan mandiri warga untuk mengecek jadwal dan kelayakan pembelian gas LPG 3 Kg bersubsidi di pangkalan KDMP menggunakan NIK 16 digit.',
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icons/icon-512.svg', type: 'image/svg+xml' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '192x192', type: 'image/png' },
+    ],
+  },
 };
 
 export const viewport: Viewport = {

@@ -7,9 +7,9 @@ export const revalidate = 0;
 
 function getSafeTikTokUrl(): string {
   const raw = process.env.NEXT_PUBLIC_TIKTOK_URL?.trim();
-  if (!raw) return 'https://www.tiktok.com';
+  if (!raw) return 'https://www.tiktok.com/@kdmpkolomayan?_r=1&_t=ZS-9BtPcQh3R1I';
   if (/^https?:\/\//i.test(raw)) return raw;
-  return 'https://www.tiktok.com';
+  return 'https://www.tiktok.com/@kdmpkolomayan?_r=1&_t=ZS-9BtPcQh3R1I';
 }
 
 function generateFourDigitCode(): string {

@@ -25,11 +25,10 @@ function CategoryBadge({ kategori }: { kategori?: string }) {
   const isMikro = kategori === 'Usaha Mikro';
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold tracking-wide ${
-        isMikro
-          ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80'
-          : 'bg-sky-100 text-sky-900 ring-1 ring-sky-300/80'
-      }`}
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold tracking-wide ${isMikro
+        ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80'
+        : 'bg-sky-100 text-sky-900 ring-1 ring-sky-300/80'
+        }`}
     >
       {kategori}
     </span>
@@ -123,7 +122,7 @@ export function ResultCard({
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-brand-hover hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:ring-offset-2 sm:w-auto sm:text-base"
               >
                 <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                Daftar / Hubungi Admin KDMP
+                Daftar / Hubungi Manager
               </button>
               <BackToInitialButton onClick={onBackToInitial} />
             </div>
@@ -147,7 +146,7 @@ export function ResultCard({
           <div className="flex-1 space-y-4">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
-                <LpgCylinderIcon className="h-3.5 w-3.5" />
+                <LpgCylinderIcon className="h-3.5 w-3.5" variant="mono" />
                 Status Layak Beli
               </span>
               <h2 className="mt-2 text-xl font-extrabold tracking-tight text-emerald-950 sm:text-2xl">
@@ -227,7 +226,7 @@ export function ResultCard({
                     : result.jadwalBerikutnya?.formattedDateShort || '-'}
                 </p>
                 <p className="mt-0.5 text-xs font-semibold text-emerald-800">
-                  Aktif mulai pukul 00.00 WIB
+                  Pada saat jam operasional KDMP
                 </p>
               </div>
             </div>
@@ -292,7 +291,7 @@ export function ResultCard({
                 {result.jadwalBerikutnya?.formattedDateLong}
               </p>
               <p className="mt-1 text-xs font-semibold text-slate-600 sm:text-sm">
-                Aktif mulai pukul 00.00 WIB pada tanggal tersebut
+                Pada jam operasional KDMP
               </p>
             </div>
 

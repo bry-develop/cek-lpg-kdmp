@@ -56,10 +56,10 @@ function WhatsAppIcon({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const SEARCH_GUIDE_STEPS = [
-  'Siapkan KTP atau Kartu Keluarga (KK) Anda.',
+  'Siapkan kartu identitas (KTP) Anda.',
   'Ketik 16 digit angka NIK pada kolom yang tersedia.',
   'Tekan tombol Cek Data untuk melihat jadwal pembelian.',
-  'Jika belum terdaftar, klik menu Daftar / Hubungi Admin.',
+  'Jika belum terdaftar, silahkan klik Daftar / Hubungi Manager.',
 ];
 
 export function CekLpgClient({
@@ -232,8 +232,8 @@ export function CekLpgClient({
             }}
             className="flex items-center gap-3 text-left focus:outline-none"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-sm sm:h-11 sm:w-11">
-              <LpgCylinderIcon className="h-6 w-6 sm:h-7 sm:w-7" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-sm sm:h-11 sm:w-11">
+              <LpgCylinderIcon className="h-8 w-8 sm:h-9 sm:w-9" />
             </div>
             <div className="leading-tight">
               <span className="text-lg font-bold tracking-tight text-white sm:text-xl">
@@ -257,8 +257,8 @@ export function CekLpgClient({
             <button
               type="button"
               onClick={() => handleOpenModal()}
-              aria-label="Daftar Warga Baru atau Hubungi Admin"
-              title="Daftar / Hubungi Admin KDMP"
+              aria-label="Daftar Warga Baru atau Hubungi Manager"
+              title="Daftar / Hubungi Manager KDMP"
               className="flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/15 active:scale-95 focus:outline-none focus:ring-2 focus:ring-white/60"
             >
               <WhatsAppIcon className="h-5 w-5" />
@@ -267,8 +267,11 @@ export function CekLpgClient({
         </div>
       </header>
 
-      {/* Area Judul Utama di Tengah */}
-      <section className="mx-auto w-full max-w-5xl px-4 pb-5 pt-6 text-center sm:px-6 sm:pb-7 sm:pt-8">
+      {/* Area Logo & Judul Utama di Tengah (tepat di bawah navbar/header atas) */}
+      <section className="mx-auto w-full max-w-5xl px-4 pb-5 pt-5 text-center sm:px-6 sm:pb-7 sm:pt-7">
+        <div className="mx-auto mb-3.5 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200/90 bg-white p-2 shadow-sm sm:h-20 sm:w-20 sm:p-2.5">
+          <LpgCylinderIcon className="h-full w-full" />
+        </div>
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
           {result ? (
             <>
@@ -315,9 +318,7 @@ export function CekLpgClient({
             <aside className="order-2 lg:order-1 lg:col-span-5">
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-6">
                 <div className="flex items-center gap-2.5 pb-4">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-slate-800 text-slate-800">
-                    <Info className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <Info className="h-4 w-4" aria-hidden="true" />
                   <h2 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
                     Petunjuk Pencarian
                   </h2>
@@ -337,13 +338,13 @@ export function CekLpgClient({
                         <span className="flex-1 font-medium">
                           {isLastStep ? (
                             <>
-                              Jika belum terdaftar, klik menu{' '}
+                              Jika belum terdaftar, silahkan klik{' '}
                               <button
                                 type="button"
                                 onClick={() => handleOpenModal()}
                                 className="font-bold text-brand underline decoration-brand/40 underline-offset-2 transition hover:text-brand-hover"
                               >
-                                Daftar / Hubungi Admin
+                                Daftar / Hubungi Manager
                               </button>
                               .
                             </>
@@ -372,11 +373,10 @@ export function CekLpgClient({
                         NIK (Nomor Induk Kependudukan)
                       </label>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums transition-colors ${
-                          isNikComplete
-                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums transition-colors ${isNikComplete
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                          : 'bg-slate-100 text-slate-600'
+                          }`}
                       >
                         {isNikComplete && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                         {nikInput.length} / 16 digit
