@@ -74,7 +74,7 @@ function BackToInitialButton({ onClick }: { onClick: () => void }) {
       className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-5 py-3.5 text-sm font-extrabold text-slate-800 shadow-sm transition-all duration-150 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-950 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-slate-300 sm:w-auto sm:text-base"
     >
       <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-      Kembali ke Halaman Cek Awal
+      Kembali
     </button>
   );
 }
@@ -100,9 +100,6 @@ export function ResultCard({
               <span className="inline-flex items-center rounded-full bg-white px-3 py-1 font-mono text-xs font-bold tracking-wider text-rose-800 ring-1 ring-rose-200">
                 NIK {result.nik}
               </span>
-              <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800">
-                Belum Terdaftar
-              </span>
             </div>
 
             <div>
@@ -110,7 +107,7 @@ export function ResultCard({
                 Data Anda Belum Terdaftar
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
-                NIK Anda belum terdaftar di pangkalan KDMP. Silakan daftar
+                NIK Anda belum terdaftar di database KDMP. Silakan daftar
                 terlebih dahulu agar bisa membeli gas LPG 3 Kg.
               </p>
             </div>
@@ -145,10 +142,6 @@ export function ResultCard({
           </div>
           <div className="flex-1 space-y-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
-                <LpgCylinderIcon className="h-3.5 w-3.5" variant="mono" />
-                Status Layak Beli
-              </span>
               <h2 className="mt-2 text-xl font-extrabold tracking-tight text-emerald-950 sm:text-2xl">
                 Bisa Membeli Gas Sekarang
               </h2>
@@ -260,10 +253,6 @@ export function ResultCard({
         <div className="flex-1 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-200/90 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-950">
-                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                Masa Tunggu ({result.intervalHari} Hari)
-              </span>
               <h2 className="mt-2 text-xl font-extrabold tracking-tight text-amber-950 sm:text-2xl">
                 Belum Waktunya Membeli
               </h2>
