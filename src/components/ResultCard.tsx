@@ -8,8 +8,8 @@ import {
   Flame,
   History,
   MessageCircle,
+  RotateCcw,
   User,
-  UserPlus,
   UserX,
 } from 'lucide-react';
 import { CekNikResult } from '@/types/cek-nik';
@@ -17,6 +17,7 @@ import { CekNikResult } from '@/types/cek-nik';
 interface ResultCardProps {
   result: CekNikResult;
   onOpenDaftarModal: (prefillNik?: string) => void;
+  onResetSearch: () => void;
 }
 
 function CategoryBadge({ kategori }: { kategori?: string }) {
@@ -66,7 +67,24 @@ function CitizenSummaryRow({
   );
 }
 
-export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
+function ResetSearchButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm transition-all duration-150 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-slate-300 sm:w-auto"
+    >
+      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+      Cek NIK Lain
+    </button>
+  );
+}
+
+export function ResultCard({
+  result,
+  onOpenDaftarModal,
+  onResetSearch,
+}: ResultCardProps) {
   // Kondisi A — NIK Belum Terdaftar
   if (result.status === 'NOT_REGISTERED') {
     return (
@@ -98,15 +116,16 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
               </p>
             </div>
 
-            <div className="border-t border-rose-200/60 pt-3">
+            <div className="flex flex-col gap-2.5 border-t border-rose-200/60 pt-3 sm:flex-row sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 onClick={() => onOpenDaftarModal(result.nik)}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-brand-hover hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:ring-offset-2 sm:w-auto sm:text-base"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:bg-brand-hover hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:ring-offset-2 sm:w-auto sm:text-base"
               >
                 <MessageCircle className="h-5 w-5" aria-hidden="true" />
                 Daftar / Hubungi Admin KDMP
               </button>
+              <ResetSearchButton onClick={onResetSearch} />
             </div>
           </div>
         </div>
@@ -148,6 +167,10 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
                 datang ke pangkalan membawa KTP/KK asli untuk pembelian pertama.
               </p>
             </div>
+
+            <div className="pt-1">
+              <ResetSearchButton onClick={onResetSearch} />
+            </div>
           </div>
         </div>
       </section>
@@ -182,7 +205,6 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
               accentClass="bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
             />
 
-            {/* Pemisahan visual tegas antara Waktu Pembelian Terakhir dan Dapat Membeli Kembali */}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -197,7 +219,7 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
               <div className="rounded-xl border-2 border-emerald-300 bg-emerald-100/70 p-4 shadow-sm">
                 <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
                   <CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Dapat Membeli Kembali
+                  Dapat Membeli Lagi Mulai
                 </p>
                 <p className="mt-1.5 text-base font-extrabold leading-snug text-emerald-950 sm:text-lg">
                   {result.intervalHari === 0
@@ -205,7 +227,7 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
                     : result.jadwalBerikutnya?.formattedDateShort || '-'}
                 </p>
                 <p className="mt-0.5 text-xs font-semibold text-emerald-800">
-                  Sudah terbuka mulai pukul 00.00 WIB
+                  Aktif mulai pukul 00.00 WIB
                 </p>
               </div>
             </div>
@@ -216,13 +238,17 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
                 dengan membawa KTP/KK.
               </p>
             </div>
+
+            <div className="pt-1">
+              <ResetSearchButton onClick={onResetSearch} />
+            </div>
           </div>
         </div>
       </section>
     );
   }
 
-  // Kondisi C2 — NIK Terdaftar, Masih Dalam Masa Tunggu
+  // Kondisi C2 — NIK Terdaftar, Masih Dalam Masa Tunggu (Hanya 1 badge sisa hari di pojok kanan atas)
   return (
     <section
       aria-live="polite"
@@ -256,20 +282,12 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
             accentClass="bg-amber-50 text-amber-700 ring-1 ring-amber-200"
           />
 
-          {/* Pemisahan visual tegas: Waktu Pembelian Terakhir vs Dapat Membeli Kembali (highlight utama) */}
           <div className="space-y-3">
             <div className="rounded-xl border-2 border-amber-400/90 bg-white p-4 shadow-sm sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-800">
-                  <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
-                  Dapat membeli lagi mulai:
-                </p>
-                {result.sisaHariLabel && (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
-                    {result.sisaHariLabel}
-                  </span>
-                )}
-              </div>
+              <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-800">
+                <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+                Dapat Membeli Lagi Mulai
+              </p>
               <p className="mt-1.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                 {result.jadwalBerikutnya?.formattedDateLong}
               </p>
@@ -288,29 +306,12 @@ export function ResultCard({ result, onOpenDaftarModal }: ResultCardProps) {
               </p>
             </div>
           </div>
+
+          <div className="pt-1">
+            <ResetSearchButton onClick={onResetSearch} />
+          </div>
         </div>
       </div>
     </section>
-  );
-}
-
-export function HelpRegisterButton({
-  onClick,
-  compact = false,
-}: {
-  onClick: () => void;
-  compact?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white font-bold text-slate-800 shadow-sm transition-all duration-150 hover:border-brand/50 hover:bg-brand-soft hover:text-brand active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/25 ${
-        compact ? 'px-4 py-3 text-sm' : 'px-5 py-3.5 text-sm sm:text-base'
-      }`}
-    >
-      <UserPlus className="h-5 w-5 text-brand" aria-hidden="true" />
-      Bantuan / Daftar Warga Baru
-    </button>
   );
 }
