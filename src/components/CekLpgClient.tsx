@@ -613,7 +613,7 @@ export function CekLpgClient({
               PunyaApps
             </button>
           </span>
-          <span className="font-bold text-slate-700">App v1.2.0</span>
+          <span className="font-bold text-slate-700">Versi 1.2.0</span>
         </div>
       </footer>
 
