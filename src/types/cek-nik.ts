@@ -1,10 +1,14 @@
 export type KategoriWarga = 'Rumah Tangga' | 'Usaha Mikro';
 
 export interface UnitSettings {
+  id?: string;
+  kodeWilayah?: string;
   namaUnit: string;
   alamatUnit: string;
   adminWa: string;
+  tiktokUrl?: string;
   intervalHari: number;
+  aktif?: boolean;
 }
 
 export type CekNikResultStatus =

@@ -107,8 +107,8 @@ export function ResultCard({
                 Data Anda Belum Terdaftar
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
-                NIK Anda belum terdaftar di database KDMP. Silakan daftar
-                terlebih dahulu agar bisa membeli gas LPG 3 Kg.
+                NIK Anda belum terdaftar di KDMP mana pun.
+                Silakan daftar ke KDMP terdekat di daerah tempat tinggal Anda agar bisa membeli gas LPG 3 Kg.
               </p>
             </div>
 
@@ -155,8 +155,8 @@ export function ResultCard({
 
             <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3.5">
               <p className="text-sm font-medium leading-relaxed text-emerald-950 sm:text-base">
-                Anda sudah terdaftar dan belum pernah mengambil jatah gas. Silakan
-                datang ke pangkalan membawa KTP/KK asli untuk pembelian pertama.
+                Anda sudah terdaftar dan belum pernah mengambil jatah gas.
+                Silakan datang ke KDMP terdekat membawa KTP/KK asli untuk pembelian pertama.
               </p>
             </div>
 
@@ -226,7 +226,7 @@ export function ResultCard({
 
             <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3.5">
               <p className="text-sm font-medium leading-relaxed text-emerald-950 sm:text-base">
-                Jatah pembelian Anda sudah terbuka. Silakan datang ke pangkalan
+                Jatah pembelian Anda sudah terbuka. Silakan datang ke KDMP terdekat
                 dengan membawa KTP/KK.
               </p>
             </div>

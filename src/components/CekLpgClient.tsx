@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Clock,
   Info,
@@ -20,6 +21,7 @@ import { LpgCylinderIcon } from '@/components/LpgCylinderIcon';
 
 interface CekLpgClientProps {
   initialUnit: UnitSettings;
+  activeUnits?: UnitSettings[];
   tiktokUrl: string;
   devWa: string;
   initialVerificationCode: string;
@@ -27,6 +29,17 @@ interface CekLpgClientProps {
 
 function generateFourDigitCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function getUnitKey(unit: UnitSettings): string {
+  return unit.id || unit.kodeWilayah || unit.namaUnit;
+}
+
+function formatWaHref(rawPhone: string, text?: string): string {
+  const digits = rawPhone.replace(/\D/g, '');
+  const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+  const query = text ? `?text=${encodeURIComponent(text)}` : '';
+  return `https://wa.me/${normalized}${query}`;
 }
 
 function TikTokIcon({ className = 'h-5 w-5' }: { className?: string }) {
@@ -56,25 +69,33 @@ function WhatsAppIcon({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const SEARCH_GUIDE_STEPS = [
-  'Siapkan kartu identitas (KTP) Anda.',
-  'Ketik 16 digit angka NIK pada kolom yang tersedia.',
-  'Tekan tombol Cek Data untuk melihat jadwal pembelian.',
+  'Wajib pilih daerah KDMP terlebih dahulu.',
+  'Siapkan kartu identitas (KTP) Anda lalu ketik 16 digit NIK.',
+  'Ketik 4 digit kode verifikasi lalu tekan Cek Data.',
   'Jika belum terdaftar, silahkan klik Daftar / Hubungi Manager.',
 ];
 
 export function CekLpgClient({
   initialUnit,
+  activeUnits,
   tiktokUrl,
   devWa,
   initialVerificationCode,
 }: CekLpgClientProps) {
+  const unitsList =
+    activeUnits && activeUnits.length > 0 ? activeUnits : [initialUnit];
+
   const [unit, setUnit] = useState<UnitSettings>(initialUnit);
+  const [selectedUnitKey, setSelectedUnitKey] = useState<string>(
+    getUnitKey(initialUnit)
+  );
   const [nikInput, setNikInput] = useState('');
   const [verificationCode, setVerificationCode] = useState(initialVerificationCode);
   const [codeInput, setCodeInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<CekNikResult | null>(null);
+  const [regionNote, setRegionNote] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalPrefillNik, setModalPrefillNik] = useState('');
@@ -83,10 +104,18 @@ export function CekLpgClient({
   const nikInputRef = useRef<HTMLInputElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
 
-  // Sinkronkan tombol Back browser saat pengguna berada di tampilan Hasil Cek Data
+  const isUnitInactive = unit.aktif === false;
+  const effectiveAdminWa = unit.adminWa?.trim() || devWa;
+  const activeTikTokHref = unit.tiktokUrl?.trim() || tiktokUrl;
+  const quickManagerWaHref = formatWaHref(
+    effectiveAdminWa,
+    `Halo Manager ${unit.namaUnit}, saya ingin bertanya terkait jadwal/pendaftaran LPG 3 Kg.`
+  );
+
   useEffect(() => {
     const handlePopState = () => {
       setResult(null);
+      setRegionNote(null);
       setNikInput('');
       setCodeInput('');
       setVerificationCode(generateFourDigitCode());
@@ -96,6 +125,17 @@ export function CekLpgClient({
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  const handleSelectUnit = (nextKey: string) => {
+    setSelectedUnitKey(nextKey);
+    const matched = unitsList.find((item) => getUnitKey(item) === nextKey);
+    if (matched) {
+      setUnit(matched);
+      setResult(null);
+      setRegionNote(null);
+      setErrorMessage(null);
+    }
+  };
 
   const handleNikChange = (rawValue: string) => {
     const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 16);
@@ -123,6 +163,7 @@ export function CekLpgClient({
 
   const handleBackToInitial = () => {
     setResult(null);
+    setRegionNote(null);
     setNikInput('');
     setCodeInput('');
     setVerificationCode(generateFourDigitCode());
@@ -149,6 +190,14 @@ export function CekLpgClient({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
+    setRegionNote(null);
+
+    if (isUnitInactive) {
+      setErrorMessage(
+        `Wilayah ${unit.namaUnit} sedang nonaktif. Silakan pilih daerah KDMP aktif atau hubungi administrator.`
+      );
+      return;
+    }
 
     const cleanNik = nikInput.trim();
     if (!/^\d{16}$/.test(cleanNik)) {
@@ -179,10 +228,18 @@ export function CekLpgClient({
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ nik: cleanNik }),
+        body: JSON.stringify({
+          nik: cleanNik,
+          kodeWilayah: unit.kodeWilayah,
+          wilayahId: unit.id,
+        }),
       });
 
       const payload: CekNikApiResponse = await response.json();
+
+      if (payload.unit) {
+        setUnit(payload.unit);
+      }
 
       if (!response.ok || !payload.success || !payload.data) {
         setErrorMessage(
@@ -191,16 +248,13 @@ export function CekLpgClient({
         return;
       }
 
-      if (payload.unit) {
-        setUnit(payload.unit);
-      }
-
       if (typeof window !== 'undefined') {
         window.history.pushState({ cekLpgView: 'result' }, '');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
       setResult(payload.data);
+      setRegionNote(payload.message || null);
       setVerificationCode(generateFourDigitCode());
       setCodeInput('');
     } catch {
@@ -221,10 +275,8 @@ export function CekLpgClient({
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F4F6F9]">
-      {/* Top Navbar Penuh Warna Merah Khas LPG */}
       <header className="w-full rounded-b-2xl bg-gradient-to-r from-[#C81600] via-[#DC1800] to-[#E51E00] text-white shadow-md sm:rounded-b-3xl">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
-          {/* Sisi Kiri: Kotak Logo Putih dengan Ikon Tabung Gas + Cek LPG KDMP */}
           <button
             type="button"
             onClick={() => {
@@ -242,32 +294,31 @@ export function CekLpgClient({
             </div>
           </button>
 
-          {/* Sisi Kanan: Ikon TikTok & Ikon Daftar/Bantuan */}
           <nav aria-label="Tautan cepat" className="flex items-center gap-1.5 sm:gap-2">
             <a
-              href={tiktokUrl}
+              href={activeTikTokHref}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="TikTok KDMP"
-              title="Kunjungi TikTok KDMP"
+              aria-label={`TikTok ${unit.namaUnit}`}
+              title={`TikTok ${unit.namaUnit}`}
               className="flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/15 active:scale-95 focus:outline-none focus:ring-2 focus:ring-white/60"
             >
               <TikTokIcon className="h-5 w-5" />
             </a>
-            <button
-              type="button"
-              onClick={() => handleOpenModal()}
-              aria-label="Daftar Warga Baru atau Hubungi Manager"
-              title="Daftar / Hubungi Manager KDMP"
+            <a
+              href={quickManagerWaHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`WhatsApp Manager ${unit.namaUnit}`}
+              title={`Hubungi Manager ${unit.namaUnit} via WhatsApp`}
               className="flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/15 active:scale-95 focus:outline-none focus:ring-2 focus:ring-white/60"
             >
               <WhatsAppIcon className="h-5 w-5" />
-            </button>
+            </a>
           </nav>
         </div>
       </header>
 
-      {/* Area Logo & Judul Utama di Tengah (tepat di bawah navbar/header atas) */}
       <section className="mx-auto w-full max-w-5xl px-4 pb-5 pt-5 text-center sm:px-6 sm:pb-7 sm:pt-7">
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
           {result ? (
@@ -281,28 +332,55 @@ export function CekLpgClient({
             </>
           )}
         </h1>
+
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-bold text-slate-800 shadow-sm sm:text-sm">
             <Store className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             {unit.namaUnit}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-soft px-3.5 py-1 text-xs font-bold text-brand sm:text-sm">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-bold sm:text-sm ${isUnitInactive
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-brand-border bg-brand-soft text-brand'
+              }`}
+          >
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            {intervalNote}
+            {isUnitInactive ? 'Wilayah Nonaktif' : intervalNote}
           </span>
         </div>
+
         {unit.alamatUnit && (
           <p className="mt-2 inline-flex items-center justify-center gap-1.5 text-xs text-slate-500 sm:text-sm">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             <span>{unit.alamatUnit}</span>
           </p>
         )}
+
+        {isUnitInactive && (
+          <div
+            role="status"
+            className="mx-auto mt-4 flex max-w-xl items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-800 sm:text-sm"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Layanan {unit.namaUnit} sedang nonaktif. Silakan pilih daerah KDMP aktif lainnya.
+            </span>
+          </div>
+        )}
       </section>
 
-      {/* Mode Tampilan Terpisah: Halaman Cek Awal vs Halaman Hasil Cek Data */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-8 sm:px-6">
         {result ? (
-          <div className="mx-auto w-full max-w-2xl">
+          <div className="mx-auto w-full max-w-2xl space-y-3">
+            {regionNote && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 sm:text-sm"
+              >
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                <span>{regionNote}</span>
+              </div>
+            )}
             <ResultCard
               result={result}
               onOpenDaftarModal={(prefill) => handleOpenModal(prefill)}
@@ -311,7 +389,6 @@ export function CekLpgClient({
           </div>
         ) : (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {/* Kolom Kiri (Desktop) / Kedua (HP): Kartu Petunjuk Pencarian */}
             <aside className="order-2 lg:order-1 lg:col-span-5">
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-6">
                 <div className="flex items-center gap-2.5 pb-4">
@@ -323,6 +400,7 @@ export function CekLpgClient({
 
                 <ol className="space-y-3">
                   {SEARCH_GUIDE_STEPS.map((stepText, index) => {
+                    const isFirstStep = index === 0;
                     const isLastStep = index === SEARCH_GUIDE_STEPS.length - 1;
                     return (
                       <li
@@ -333,7 +411,14 @@ export function CekLpgClient({
                           {index + 1}
                         </span>
                         <span className="flex-1 font-medium">
-                          {isLastStep ? (
+                          {isFirstStep ? (
+                            <>
+                              Wajib pilih daerah KDMP terlebih dahulu.
+                              <span className="mt-0.5 block text-xs font-normal italic text-slate-500">
+                                (link TikTok &amp; WA di atas otomatis menyesuaikan daerah terpilih)
+                              </span>
+                            </>
+                          ) : isLastStep ? (
                             <>
                               Jika belum terdaftar, silahkan klik{' '}
                               <button
@@ -356,11 +441,33 @@ export function CekLpgClient({
               </div>
             </aside>
 
-            {/* Kolom Kanan (Desktop) / Pertama (HP): Form Input Cek NIK */}
             <div className="order-1 lg:order-2 lg:col-span-7">
               <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card sm:p-7">
                 <form onSubmit={handleSubmit} noValidate className="space-y-5">
-                  {/* Input NIK */}
+                  <div>
+                    <label
+                      htmlFor="select-daerah-kdmp"
+                      className="block text-sm font-extrabold text-slate-900 sm:text-base"
+                    >
+                      Pilih Daerah KDMP
+                    </label>
+                    <select
+                      id="select-daerah-kdmp"
+                      value={selectedUnitKey}
+                      onChange={(e) => handleSelectUnit(e.target.value)}
+                      className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50/80 px-4 py-3.5 text-sm font-bold text-slate-900 shadow-xs transition focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-base"
+                    >
+                      {unitsList.map((item) => {
+                        const key = getUnitKey(item);
+                        return (
+                          <option key={key} value={key}>
+                            {item.namaUnit}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label
@@ -390,13 +497,14 @@ export function CekLpgClient({
                         pattern="[0-9]*"
                         maxLength={16}
                         autoComplete="off"
+                        disabled={isUnitInactive}
                         value={nikInput}
                         onChange={(e) => handleNikChange(e.target.value)}
                         placeholder="Masukkan 16 digit NIK..."
                         aria-describedby="nik-helper-text"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-100/80 py-3.5 pl-4 pr-12 font-mono text-base font-bold tracking-[0.12em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 sm:py-4 sm:text-xl sm:tracking-[0.16em]"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-100/80 py-3.5 pl-4 pr-12 font-mono text-base font-bold tracking-[0.12em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60 sm:py-4 sm:text-xl sm:tracking-[0.16em]"
                       />
-                      {nikInput.length > 0 && (
+                      {nikInput.length > 0 && !isUnitInactive && (
                         <button
                           type="button"
                           onClick={handleClearNik}
@@ -414,7 +522,6 @@ export function CekLpgClient({
                     </p>
                   </div>
 
-                  {/* Kode Verifikasi 4 Digit Angka Sederhana */}
                   <div>
                     <label
                       htmlFor="input-kode-verifikasi"
@@ -433,9 +540,10 @@ export function CekLpgClient({
                         <button
                           type="button"
                           onClick={handleRefreshCode}
+                          disabled={isUnitInactive}
                           aria-label="Muat ulang kode verifikasi"
                           title="Ganti kode verifikasi"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-brand active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand/25"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-brand active:scale-95 focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <RefreshCw className="h-4 w-4" />
                         </button>
@@ -450,15 +558,15 @@ export function CekLpgClient({
                         pattern="[0-9]*"
                         maxLength={4}
                         autoComplete="off"
+                        disabled={isUnitInactive}
                         value={codeInput}
                         onChange={(e) => handleCodeChange(e.target.value)}
                         placeholder="Ketik 4 angka di samping"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-3 font-mono text-base font-bold tracking-[0.2em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-3 font-mono text-base font-bold tracking-[0.2em] tabular-nums text-slate-900 transition-all placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
                       />
                     </div>
                   </div>
 
-                  {/* Validasi Error (hanya tampil setelah klik Cek Data) */}
                   {errorMessage && (
                     <div
                       role="alert"
@@ -469,10 +577,9 @@ export function CekLpgClient({
                     </div>
                   )}
 
-                  {/* Tombol Utama Merah Lebar Penuh: Cek Data */}
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || isUnitInactive}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-bright px-6 py-3.5 text-base font-extrabold text-white shadow-sm transition-all duration-150 hover:bg-brand-hover hover:shadow-md active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand/35 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 sm:py-4"
                   >
                     {isLoading ? (
@@ -494,11 +601,10 @@ export function CekLpgClient({
         )}
       </main>
 
-      {/* Footer Latar Putih Membulat */}
       <footer className="mx-auto w-full max-w-5xl px-4 pb-5 sm:px-6 sm:pb-6">
         <div className="flex flex-col items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 text-center text-xs text-slate-600 shadow-sm sm:flex-row sm:px-6 sm:text-left sm:text-sm">
           <span className="font-medium">
-            &copy; 2026 | <span className="font-bold text-slate-800">{unit.namaUnit}</span> by{' '}
+            &copy; 2026 | {' '}
             <button
               type="button"
               onClick={() => setIsDevModalOpen(true)}
@@ -511,16 +617,14 @@ export function CekLpgClient({
         </div>
       </footer>
 
-      {/* Modal Form Pendaftaran Warga Baru ke WhatsApp Admin */}
       <DaftarWargaModal
         isOpen={isModalOpen}
         initialNik={modalPrefillNik}
         namaUnit={unit.namaUnit}
-        adminWa={unit.adminWa}
+        adminWa={effectiveAdminWa}
         onClose={() => setIsModalOpen(false)}
       />
 
-      {/* Modal Kirim Pesan / Saran ke Pengembang (PunyaApps) */}
       <HubungiDevModal
         isOpen={isDevModalOpen}
         devWa={devWa}

@@ -16,10 +16,6 @@ const SAFE_API_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-/**
- * POST /api/cek-nik
- * Endpoint publik bersifat hanya baca (SELECT) untuk mengecek jadwal pembelian LPG 3 Kg berdasarkan NIK 16 digit.
- */
 export async function POST(request: NextRequest) {
   try {
     const clientIp = getClientIp(request);
@@ -67,11 +63,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rawNik =
-      typeof body === 'object' && body !== null && 'nik' in body
-        ? (body as { nik?: unknown }).nik
-        : undefined;
+    const parsedBody =
+      typeof body === 'object' && body !== null
+        ? (body as { nik?: unknown; kodeWilayah?: unknown; wilayahId?: unknown })
+        : {};
 
+    const rawNik = parsedBody.nik;
     if (typeof rawNik !== 'string' || !/^\d{16}$/.test(rawNik)) {
       return NextResponse.json(
         {
@@ -83,50 +80,149 @@ export async function POST(request: NextRequest) {
     }
 
     const nik = rawNik;
+    const kodeWilayah =
+      typeof parsedBody.kodeWilayah === 'string'
+        ? parsedBody.kodeWilayah.trim()
+        : undefined;
+    const wilayahId =
+      typeof parsedBody.wilayahId === 'string'
+        ? parsedBody.wilayahId.trim()
+        : undefined;
 
     if (!isSupabaseServerConfigured()) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Layanan pengecekan sedang tidak tersedia. Silakan coba beberapa saat lagi.',
+          message:
+            'Layanan pengecekan sedang tidak tersedia. Silakan coba beberapa saat lagi.',
         },
         { status: 503, headers: SAFE_API_HEADERS }
       );
     }
 
-    const supabase = getSupabaseServerClient();
+    const unitSettings = await getKdmpSettings({
+      id: wilayahId,
+      kodeWilayah,
+    });
 
-    // Pembacaan read-only (SELECT) hanya untuk kolom minimal yang diperlukan tampilan warga
-    const [unitSettings, wargaQuery] = await Promise.all([
-      getKdmpSettings(),
-      supabase
-        .from('warga')
-        .select('nik, nama, kategori')
-        .eq('nik', nik)
-        .maybeSingle(),
-    ]);
-
-    if (wargaQuery.error) {
-      console.error('Error query warga:', wargaQuery.error.code || 'DB_ERROR');
+    if (unitSettings.aktif === false) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Terjadi gangguan sementara pada sistem. Silakan coba beberapa saat lagi.',
+          message: `Wilayah ${unitSettings.namaUnit} sedang nonaktif. Silakan pilih daerah KDMP aktif atau hubungi administrator.`,
+          unit: unitSettings,
         },
-        { status: 500, headers: SAFE_API_HEADERS }
+        { status: 403, headers: SAFE_API_HEADERS }
       );
     }
 
-    const wargaRow = wargaQuery.data as {
+    const supabase = getSupabaseServerClient();
+
+    let targetWilayahId = unitSettings.id;
+
+    if (!targetWilayahId) {
+      const { data: wilayahMatch } = await supabase
+        .from('wilayah_kdmp')
+        .select('id')
+        .ilike('nama_kdmp', `%${unitSettings.namaUnit}%`)
+        .limit(1)
+        .maybeSingle();
+
+      if (wilayahMatch?.id) {
+        targetWilayahId = String(wilayahMatch.id);
+      }
+    }
+
+    let wargaRow: {
       nik: string;
       nama: string;
       kategori: KategoriWarga;
-    } | null;
+      wilayah_id?: string | null;
+    } | null = null;
+
+    let terdaftarDiDaerahLain: string | null = null;
+
+    if (targetWilayahId) {
+      const byWilayahId = await supabase
+        .from('warga')
+        .select('nik, nama, kategori, wilayah_id')
+        .eq('nik', nik)
+        .eq('wilayah_id', targetWilayahId)
+        .maybeSingle();
+
+      if (byWilayahId.error) {
+        console.error('Error query warga by wilayah_id:', byWilayahId.error);
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              'Terjadi gangguan sementara pada sistem. Silakan coba beberapa saat lagi.',
+          },
+          { status: 500, headers: SAFE_API_HEADERS }
+        );
+      }
+
+      wargaRow =
+        (byWilayahId.data as {
+          nik: string;
+          nama: string;
+          kategori: KategoriWarga;
+          wilayah_id?: string | null;
+        } | null) ?? null;
+    }
+
+    if (!wargaRow) {
+      const anyRegionRow = await supabase
+        .from('warga')
+        .select('nik, nama, kategori, wilayah_id')
+        .eq('nik', nik)
+        .limit(1)
+        .maybeSingle();
+
+      if (anyRegionRow.error) {
+        console.error('Error query warga by nik:', anyRegionRow.error);
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              'Terjadi gangguan sementara pada sistem. Silakan coba beberapa saat lagi.',
+          },
+          { status: 500, headers: SAFE_API_HEADERS }
+        );
+      }
+
+      if (anyRegionRow.data) {
+        const foundOther = anyRegionRow.data as {
+          nik: string;
+          nama: string;
+          kategori: KategoriWarga;
+          wilayah_id?: string | null;
+        };
+
+        wargaRow = foundOther;
+
+        if (foundOther.wilayah_id && foundOther.wilayah_id !== targetWilayahId) {
+          const { data: asalWilayah } = await supabase
+            .from('wilayah_kdmp')
+            .select('*')
+            .eq('id', foundOther.wilayah_id)
+            .maybeSingle();
+
+          const recordAsal = asalWilayah as Record<string, unknown> | null;
+          const namaAsal =
+            (typeof recordAsal?.nama_kdmp === 'string' && recordAsal.nama_kdmp.trim()) ||
+            (typeof recordAsal?.nama === 'string' && recordAsal.nama.trim()) ||
+            (typeof recordAsal?.nama_wilayah === 'string' && recordAsal.nama_wilayah.trim()) ||
+            null;
+
+          terdaftarDiDaerahLain = namaAsal || 'KDMP wilayah lain';
+        }
+      }
+    }
 
     let lastTransactionWaktu: string | null = null;
 
     if (wargaRow) {
-      // Ambil 1 transaksi sah terbaru dari tabel transaksi_lpg (SELECT only)
       const { data: txRow, error: txError } = await supabase
         .from('transaksi_lpg')
         .select('waktu_transaksi')
@@ -141,7 +237,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            message: 'Terjadi gangguan sementara pada sistem. Silakan coba beberapa saat lagi.',
+            message:
+              'Terjadi gangguan sementara pada sistem. Silakan coba beberapa saat lagi.',
           },
           { status: 500, headers: SAFE_API_HEADERS }
         );
@@ -154,17 +251,22 @@ export async function POST(request: NextRequest) {
       nik,
       warga: wargaRow
         ? {
-            nama: wargaRow.nama,
-            kategori: wargaRow.kategori,
-          }
+          nama: wargaRow.nama,
+          kategori: wargaRow.kategori,
+        }
         : null,
       lastTransactionWaktu,
       intervalHari: unitSettings.intervalHari,
     });
 
+    const responseMessage = terdaftarDiDaerahLain
+      ? `Anda terdaftar di ${terdaftarDiDaerahLain}. Pilih ${terdaftarDiDaerahLain} pada daftar daerah untuk melihat jadwal yang sesuai.`
+      : undefined;
+
     return NextResponse.json(
       {
         success: true,
+        ...(responseMessage ? { message: responseMessage } : {}),
         data: result,
         unit: unitSettings,
       },
