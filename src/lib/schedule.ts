@@ -102,7 +102,7 @@ export function evaluatePurchaseSchedule({
   now = new Date(),
 }: EvaluateScheduleInput): CekNikResult {
   const safeInterval =
-    Number.isFinite(intervalHari) && intervalHari >= 0 ? Math.floor(intervalHari) : 7;
+    Number.isFinite(intervalHari) && intervalHari >= 0 ? Math.floor(intervalHari) : 0;
 
   // Kondisi A: NIK belum terdaftar di tabel warga
   if (!warga) {

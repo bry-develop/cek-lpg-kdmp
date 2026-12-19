@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { evaluatePurchaseSchedule } from '@/lib/schedule';
 import {
+  getIntervalHariByWilayahId,
   getKdmpSettings,
   getSupabaseServerClient,
   isSupabaseServerConfigured,
@@ -133,6 +134,22 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    let resolvedIntervalHari = unitSettings.intervalHari;
+    if (targetWilayahId) {
+      const intervalFromDb = await getIntervalHariByWilayahId(
+        supabase,
+        targetWilayahId
+      );
+      if (intervalFromDb !== null) {
+        resolvedIntervalHari = intervalFromDb;
+      }
+    }
+    const resolvedUnitSettings = {
+      ...unitSettings,
+      id: targetWilayahId || unitSettings.id,
+      intervalHari: resolvedIntervalHari,
+    };
+
     let wargaRow: {
       nik: string;
       nama: string;
@@ -256,7 +273,7 @@ export async function POST(request: NextRequest) {
         }
         : null,
       lastTransactionWaktu,
-      intervalHari: unitSettings.intervalHari,
+      intervalHari: resolvedUnitSettings.intervalHari,
     });
 
     const responseMessage = terdaftarDiDaerahLain
@@ -268,7 +285,7 @@ export async function POST(request: NextRequest) {
         success: true,
         ...(responseMessage ? { message: responseMessage } : {}),
         data: result,
-        unit: unitSettings,
+        unit: resolvedUnitSettings,
       },
       {
         status: 200,

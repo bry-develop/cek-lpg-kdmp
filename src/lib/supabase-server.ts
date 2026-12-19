@@ -1,7 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { UnitSettings } from '@/types/cek-nik';
 
-const DEFAULT_INTERVAL_HARI = 7;
+const DEFAULT_INTERVAL_HARI = 0;
 const DEFAULT_UNIT_NAME = 'KDMP Kolomayan Blitar';
 const DEFAULT_UNIT_ADDRESS = 'Kolomayan, Kec. Wonodadi, Kab. Blitar, Jawa Timur';
 
@@ -56,16 +56,51 @@ export function getFallbackUnitSettings(): UnitSettings {
   };
 }
 
+function parseValidInterval(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const num = Number(raw);
+  if (Number.isFinite(num) && num >= 0) {
+    return Math.floor(num);
+  }
+  return null;
+}
+
+/**
+ * Mengambil nilai interval_hari dari tabel pengaturan_kdmp khusus untuk wilayah_id tertentu.
+ */
+export async function getIntervalHariByWilayahId(
+  supabase: SupabaseClient,
+  wilayahId: string
+): Promise<number | null> {
+  assertServerOnly();
+  const cleanId = wilayahId.trim();
+  if (!cleanId) return null;
+
+  const { data, error } = await supabase
+    .from('pengaturan_kdmp')
+    .select('interval_hari')
+    .eq('wilayah_id', cleanId)
+    .maybeSingle();
+
+  if (error || !data) {
+    if (error) {
+      console.error('Error membaca interval_hari pengaturan_kdmp:', error.code || 'DB_ERROR');
+    }
+    return null;
+  }
+
+  return parseValidInterval((data as { interval_hari?: unknown }).interval_hari);
+}
+
 function normalizeUnitRow(
   row: Record<string, unknown>,
-  fallbackInterval: number,
+  pengaturanForWilayah: { intervalHari: number | null; managerKontak?: string } | undefined,
   fallbackWa: string
 ): UnitSettings {
-  const rawInterval = Number(row.interval_hari);
+  const intervalFromPengaturan = pengaturanForWilayah?.intervalHari ?? null;
+  const intervalFromWilayah = parseValidInterval(row.interval_hari);
   const intervalHari =
-    Number.isFinite(rawInterval) && rawInterval >= 0
-      ? Math.floor(rawInterval)
-      : fallbackInterval;
+    intervalFromPengaturan ?? intervalFromWilayah ?? DEFAULT_INTERVAL_HARI;
 
   const namaUnit =
     (typeof row.nama_kdmp === 'string' && row.nama_kdmp.trim()) ||
@@ -78,6 +113,7 @@ function normalizeUnitRow(
 
   const adminWa =
     (typeof row.no_wa_admin === 'string' && row.no_wa_admin.trim()) ||
+    pengaturanForWilayah?.managerKontak ||
     (typeof row.manager_kontak === 'string' && row.manager_kontak.trim()) ||
     fallbackWa;
 
@@ -107,7 +143,8 @@ function normalizeUnitRow(
 }
 
 /**
- * Mengambil daftar wilayah KDMP dari tabel wilayah_kdmp (fallback ke pengaturan_kdmp jika perlu).
+ * Mengambil daftar wilayah KDMP dari tabel wilayah_kdmp beserta interval_hari
+ * masing-masing dari tabel pengaturan_kdmp yang dicocokkan berdasarkan wilayah_id.
  */
 export async function getAllKdmpUnits(): Promise<UnitSettings[]> {
   assertServerOnly();
@@ -120,51 +157,45 @@ export async function getAllKdmpUnits(): Promise<UnitSettings[]> {
   try {
     const supabase = getSupabaseServerClient();
 
-    let intervalFromPengaturan = DEFAULT_INTERVAL_HARI;
-    let waFromPengaturan = fallback.adminWa;
+    const [{ data: wilayahRows, error: wilayahError }, { data: settingsRows }] =
+      await Promise.all([
+        supabase
+          .from('wilayah_kdmp')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('pengaturan_kdmp')
+          .select('wilayah_id, interval_hari, manager_kontak'),
+      ]);
 
-    const { data: settingsRow } = await supabase
-      .from('pengaturan_kdmp')
-      .select('*')
-      .limit(1)
-      .maybeSingle();
+    const settingsByWilayah = new Map<
+      string,
+      { intervalHari: number | null; managerKontak?: string }
+    >();
 
-    if (settingsRow) {
-      const parsedInterval = Number(settingsRow.interval_hari);
-      if (Number.isFinite(parsedInterval) && parsedInterval >= 0) {
-        intervalFromPengaturan = Math.floor(parsedInterval);
-      }
-      if (
-        typeof settingsRow.manager_kontak === 'string' &&
-        settingsRow.manager_kontak.trim()
-      ) {
-        waFromPengaturan = settingsRow.manager_kontak.trim();
+    if (Array.isArray(settingsRows)) {
+      for (const sRow of settingsRows) {
+        const record = sRow as Record<string, unknown>;
+        const wid = typeof record.wilayah_id === 'string' ? record.wilayah_id.trim() : '';
+        if (!wid) continue;
+
+        settingsByWilayah.set(wid, {
+          intervalHari: parseValidInterval(record.interval_hari),
+          managerKontak:
+            typeof record.manager_kontak === 'string' && record.manager_kontak.trim()
+              ? record.manager_kontak.trim()
+              : undefined,
+        });
       }
     }
-
-    const { data: wilayahRows, error: wilayahError } = await supabase
-      .from('wilayah_kdmp')
-      .select('*')
-      .order('created_at', { ascending: false });
 
     if (!wilayahError && Array.isArray(wilayahRows) && wilayahRows.length > 0) {
-      return wilayahRows.map((row) =>
-        normalizeUnitRow(
-          row as Record<string, unknown>,
-          intervalFromPengaturan,
-          waFromPengaturan
-        )
-      );
-    }
-
-    if (settingsRow) {
-      return [
-        normalizeUnitRow(
-          settingsRow as Record<string, unknown>,
-          intervalFromPengaturan,
-          waFromPengaturan
-        ),
-      ];
+      return wilayahRows.map((row) => {
+        const record = row as Record<string, unknown>;
+        const wid = typeof record.id === 'string' ? record.id.trim() : '';
+        const matchedSettings = wid ? settingsByWilayah.get(wid) : undefined;
+        return normalizeUnitRow(record, matchedSettings, fallback.adminWa);
+      });
     }
 
     return [fallback];
@@ -176,7 +207,7 @@ export async function getAllKdmpUnits(): Promise<UnitSettings[]> {
 
 /**
  * Mengambil pengaturan unit terpilih berdasarkan id atau kode_wilayah;
- * jika tidak ditentukan, memilih wilayah aktif pertama.
+ * memastikan interval_hari dibaca dari pengaturan_kdmp dengan filter wilayah_id.
  */
 export async function getKdmpSettings(identifier?: {
   id?: string;
@@ -185,19 +216,35 @@ export async function getKdmpSettings(identifier?: {
   assertServerOnly();
   const units = await getAllKdmpUnits();
 
+  let selected: UnitSettings | undefined;
+
   if (identifier?.id) {
-    const byId = units.find((u) => u.id === identifier.id);
-    if (byId) return byId;
+    selected = units.find((u) => u.id === identifier.id);
   }
 
-  if (identifier?.kodeWilayah) {
+  if (!selected && identifier?.kodeWilayah) {
     const targetCode = identifier.kodeWilayah.trim().toLowerCase();
-    const byCode = units.find(
+    selected = units.find(
       (u) => (u.kodeWilayah || '').toLowerCase() === targetCode
     );
-    if (byCode) return byCode;
   }
 
-  const activeUnit = units.find((u) => u.aktif !== false);
-  return activeUnit || units[0] || getFallbackUnitSettings();
+  const chosen =
+    selected ||
+    units.find((u) => u.aktif !== false) ||
+    units[0] ||
+    getFallbackUnitSettings();
+
+  if (chosen.id && isSupabaseServerConfigured()) {
+    const supabase = getSupabaseServerClient();
+    const intervalByWilayah = await getIntervalHariByWilayahId(supabase, chosen.id);
+    if (intervalByWilayah !== null) {
+      return {
+        ...chosen,
+        intervalHari: intervalByWilayah,
+      };
+    }
+  }
+
+  return chosen;
 }
